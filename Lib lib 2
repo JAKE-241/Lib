@@ -624,8 +624,26 @@ function Library.CreateLib(HubName, Subtitle)
 				TextColor3 = Theme.White,
 				ZIndex = 8
 			}, Card)
-			--// ZTE HUB UI LIBRARY - PART 3 (FULL FUNCTIONAL ELEMENTS & RETURN)
+			 			--// ZTE HUB UI LIBRARY - PART 3 (FULL FUNCTIONAL ELEMENTS & RETURN)
 			local Elem = {}
+
+			local function RefreshParentCard(instance)
+				local curr = instance and instance.Parent
+				while curr do
+					if curr:IsA("ScrollingFrame") then
+						local layout = curr:FindFirstChildOfClass("UIListLayout")
+						if layout then
+							curr.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+						end
+					elseif curr:IsA("Frame") and curr.AutomaticSize == Enum.AutomaticSize.None then
+						local layout = curr:FindFirstChildOfClass("UIListLayout")
+						if layout and layout.AbsoluteContentSize.Y > 0 then
+							curr.Size = UDim2.new(curr.Size.X.Scale, curr.Size.X.Offset, 0, layout.AbsoluteContentSize.Y + 12)
+						end
+					end
+					curr = curr.Parent
+				end
+			end
 
 			-- BUTTON (May sariling TextLabel sa ibabaw para kitang-kita ang sulat)
 			function Elem:NewButton(Text, _, Callback)
@@ -829,7 +847,7 @@ function Library.CreateLib(HubName, Subtitle)
 				}
 			end
 
-			-- TEXTBOX (Nagpa-fire kapag nag-FocusLost o nag-Enter)
+			-- TEXTBOX (Nagpa-fire agad sa typing at kapag nag-FocusLost / Enter)
 			function Elem:NewTextBox(Text, _, Callback)
 				local box = New("TextBox", {
 					Name = tostring(Text) .. "TextBox",
@@ -847,6 +865,12 @@ function Library.CreateLib(HubName, Subtitle)
 				Corner(box, 7)
 				Stroke(box, Theme.Border, 1)
 
+				box:GetPropertyChangedSignal("Text"):Connect(function()
+					if Callback then
+						task.spawn(pcall, Callback, box.Text, false)
+					end
+				end)
+
 				box.FocusLost:Connect(function(enterPressed)
 					if Callback then
 						task.spawn(pcall, Callback, box.Text, enterPressed)
@@ -863,10 +887,11 @@ function Library.CreateLib(HubName, Subtitle)
 				}
 			end
 
-			-- DROPDOWN (Auto-expands card para hindi maputol ang options + may Refresh)
+			-- DROPDOWN (Auto-expands card + may Refresh at selection sync)
 			function Elem:NewDropdown(Text, _, Items, Callback)
 				Items = Items or {}
 				local open = false
+				local selected = Items[1]
 
 				local container = New("Frame", {
 					Name = tostring(Text) .. "Dropdown",
@@ -897,13 +922,33 @@ function Library.CreateLib(HubName, Subtitle)
 				}, container)
 				New("UIListLayout", { Padding = UDim.new(0, 2) }, listHolder)
 
-				local function Rebuild(list)
-					Items = list or {}
+				local function UpdateHeight()
+					container.Size = open
+						and UDim2.new(1, 0, 0, 28 + (#Items * 20))
+						or UDim2.new(1, 0, 0, 22)
+					task.defer(RefreshParentCard, container)
+				end
+
+				local function SetSelected(val, fireCallback)
+					selected = val
+					if val ~= nil then
+						head.Text = tostring(Text) .. " : " .. tostring(val) .. (open and " ▲" or " ▼")
+					else
+						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+					end
+					if fireCallback and Callback then
+						task.spawn(pcall, Callback, val)
+					end
+				end
+
+				local function Rebuild(_, newList, keepSelection)
+					Items = newList or {}
 					for _, c in ipairs(listHolder:GetChildren()) do
 						if c:IsA("TextButton") then
 							c:Destroy()
 						end
 					end
+
 					for _, item in ipairs(Items) do
 						local opt = New("TextButton", {
 							Size = UDim2.new(1, 0, 0, 18),
@@ -916,27 +961,44 @@ function Library.CreateLib(HubName, Subtitle)
 						}, listHolder)
 						Corner(opt, 5)
 						opt.MouseButton1Click:Connect(function()
-							head.Text = tostring(Text) .. " : " .. tostring(item)
 							open = false
-							container.Size = UDim2.new(1, 0, 0, 22)
-							if Callback then
-								task.spawn(pcall, Callback, item)
-							end
+							SetSelected(item, true)
+							UpdateHeight()
 						end)
 					end
-					if open then
-						container.Size = UDim2.new(1, 0, 0, 26 + (#Items * 20))
+
+					if not keepSelection or not table.find(Items, selected) then
+						selected = Items[1]
 					end
+					if selected ~= nil and tostring(selected) ~= "None" then
+						SetSelected(selected, false)
+					else
+						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+					end
+
+					UpdateHeight()
 				end
-				Rebuild(Items)
+
+				Rebuild(nil, Items, false)
 
 				head.MouseButton1Click:Connect(function()
 					open = not open
-					container.Size = open and UDim2.new(1, 0, 0, 26 + (#Items * 20)) or UDim2.new(1, 0, 0, 22)
+					if selected ~= nil and tostring(selected) ~= "None" then
+						head.Text = tostring(Text) .. " : " .. tostring(selected) .. (open and " ▲" or " ▼")
+					else
+						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+					end
+					UpdateHeight()
 				end)
 
 				return {
-					Refresh = Rebuild
+					Refresh = Rebuild,
+					SetSelected = function(_, val, fireCb)
+						SetSelected(val, fireCb)
+					end,
+					GetSelected = function()
+						return selected
+					end
 				}
 			end
 
