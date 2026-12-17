@@ -624,456 +624,510 @@ function Library.CreateLib(HubName, Subtitle)
 				TextColor3 = Theme.White,
 				ZIndex = 8
 			}, Card)
-			 			--// ZTE HUB UI LIBRARY - PART 3 (FULL FUNCTIONAL ELEMENTS & RETURN)
-			local Elem = {}
+			 	--// ZTE HUB UI LIBRARY - PART 3 (FULL FUNCTIONAL ELEMENTS & RETURN)
+local Elem = {}
 
-			local function RefreshParentCard(instance)
-				local curr = instance and instance.Parent
-				while curr do
-					if curr:IsA("ScrollingFrame") then
-						local layout = curr:FindFirstChildOfClass("UIListLayout")
-						if layout then
-							curr.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
-						end
-					elseif curr:IsA("Frame") and curr.AutomaticSize == Enum.AutomaticSize.None then
-						local layout = curr:FindFirstChildOfClass("UIListLayout")
-						if layout and layout.AbsoluteContentSize.Y > 0 then
-							curr.Size = UDim2.new(curr.Size.X.Scale, curr.Size.X.Offset, 0, layout.AbsoluteContentSize.Y + 12)
-						end
-					end
-					curr = curr.Parent
-				end
+local function RefreshParentCard(instance)
+	local curr = instance and instance.Parent
+	while curr do
+		if curr:IsA("ScrollingFrame") then
+			local layout = curr:FindFirstChildOfClass("UIListLayout")
+			if layout then
+				curr.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
 			end
-
-			-- BUTTON (May sariling TextLabel sa ibabaw para kitang-kita ang sulat)
-			function Elem:NewButton(Text, _, Callback)
-				local btn = New("TextButton", {
-					Name = tostring(Text) .. "Button",
-					Size = UDim2.new(1, 0, 0, 24),
-					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-					Text = "",
-					AutoButtonColor = false,
-					ZIndex = 7
-				}, Card)
-				Corner(btn, 12)
-				NeonFill(btn, 0)
-
-				local btnLabel = New("TextLabel", {
-					Name = "ButtonText",
-					Size = UDim2.new(1, -10, 1, 0),
-					Position = UDim2.new(0, 5, 0, 0),
-					BackgroundTransparency = 1,
-					Text = "▶  " .. tostring(Text),
-					Font = Enum.Font.GothamBold,
-					TextSize = 10,
-					TextColor3 = Theme.White,
-					TextStrokeColor3 = Color3.fromRGB(10, 12, 26),
-					TextStrokeTransparency = 0.35,
-					ZIndex = 10
-				}, btn)
-
-				btn.MouseButton1Click:Connect(function()
-					TweenService:Create(btnLabel, TweenInfo.new(0.08), { TextSize = 9 }):Play()
-					task.delay(0.08, function()
-						if btnLabel and btnLabel.Parent then
-							TweenService:Create(btnLabel, TweenInfo.new(0.08), { TextSize = 10 }):Play()
-						end
-					end)
-					if Callback then
-						task.spawn(pcall, Callback)
-					end
-				end)
-
-				return {
-					SetText = function(_, newTxt)
-						btnLabel.Text = "▶  " .. tostring(newTxt)
-					end
-				}
+		elseif curr:IsA("Frame") and curr.AutomaticSize == Enum.AutomaticSize.None then
+			local layout = curr:FindFirstChildOfClass("UIListLayout")
+			if layout and layout.AbsoluteContentSize.Y > 0 then
+				curr.Size = UDim2.new(curr.Size.X.Scale, curr.Size.X.Offset, 0, layout.AbsoluteContentSize.Y + 12)
 			end
-
-			-- TOGGLE (Pill switch na may state sync)
-			function Elem:NewToggle(Text, _, Callback)
-				local state = false
-				local row = New("TextButton", {
-					Name = tostring(Text) .. "Toggle",
-					Size = UDim2.new(1, 0, 0, 24),
-					BackgroundColor3 = Theme.Elem,
-					Text = "",
-					AutoButtonColor = false,
-					ZIndex = 7
-				}, Card)
-				Corner(row, 12)
-				Stroke(row, Theme.Border, 1)
-
-				New("TextLabel", {
-					Size = UDim2.new(1, -42, 1, 0),
-					Position = UDim2.new(0, 7, 0, 0),
-					BackgroundTransparency = 1,
-					Text = tostring(Text),
-					Font = Enum.Font.GothamMedium,
-					TextSize = 9,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextColor3 = Theme.White,
-					ZIndex = 9
-				}, row)
-
-				local track = New("Frame", {
-					Size = UDim2.new(0, 28, 0, 15),
-					Position = UDim2.new(1, -33, 0.5, -7.5),
-					BackgroundColor3 = Color3.fromRGB(36, 42, 74),
-					ZIndex = 8
-				}, row)
-				Corner(track, 7.5)
-
-				local knob = New("Frame", {
-					Size = UDim2.new(0, 11, 0, 11),
-					Position = UDim2.new(0, 2, 0.5, -5.5),
-					BackgroundColor3 = Theme.White,
-					ZIndex = 9
-				}, track)
-				Corner(knob, 5.5)
-
-				local function SetState(val)
-					state = not not val
-					TweenService:Create(track, TweenInfo.new(0.14), {
-						BackgroundColor3 = state and Theme.Blue or Color3.fromRGB(36, 42, 74)
-					}):Play()
-					TweenService:Create(knob, TweenInfo.new(0.14), {
-						Position = state and UDim2.new(1, -13, 0.5, -5.5) or UDim2.new(0, 2, 0.5, -5.5)
-					}):Play()
-					if Callback then
-						task.spawn(pcall, Callback, state)
-					end
-				end
-
-				row.MouseButton1Click:Connect(function()
-					SetState(not state)
-				end)
-
-				return {
-					Set = SetState,
-					GetState = function() return state end
-				}
-			end
-
-			-- SLIDER (Gumagana sa drag at tap sa mobile/PC, kahit anong order ng Min/Max)
-			function Elem:NewSlider(Text, _, ValA, ValB, Callback)
-				ValA = tonumber(ValA) or 100
-				ValB = tonumber(ValB) or 0
-				local MinVal = math.min(ValA, ValB)
-				local MaxVal = math.max(ValA, ValB)
-				local cur = MinVal
-
-				local box = New("Frame", {
-					Name = tostring(Text) .. "Slider",
-					Size = UDim2.new(1, 0, 0, 32),
-					BackgroundColor3 = Theme.Elem,
-					ZIndex = 7
-				}, Card)
-				Corner(box, 8)
-				Stroke(box, Theme.Border, 1)
-
-				local lbl = New("TextLabel", {
-					Size = UDim2.new(1, -14, 0, 13),
-					Position = UDim2.new(0, 7, 0, 2),
-					BackgroundTransparency = 1,
-					RichText = true,
-					Text = tostring(Text) .. ': <font color="#00B2FF"><b>' .. tostring(cur) .. '</b></font>',
-					Font = Enum.Font.GothamMedium,
-					TextSize = 9,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextColor3 = Theme.White,
-					ZIndex = 9
-				}, box)
-
-				local bar = New("TextButton", {
-					Size = UDim2.new(1, -14, 0, 7),
-					Position = UDim2.new(0, 7, 0, 20),
-					BackgroundColor3 = Color3.fromRGB(36, 42, 74),
-					Text = "",
-					AutoButtonColor = false,
-					ZIndex = 8
-				}, box)
-				Corner(bar, 3.5)
-
-				local fill = New("Frame", {
-					Size = UDim2.new(0, 0, 1, 0),
-					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-					ZIndex = 9
-				}, bar)
-				Corner(fill, 3.5)
-				NeonFill(fill, 0)
-
-				local sliding = false
-				local function SetVal(v)
-					cur = math.clamp(math.floor(tonumber(v) or MinVal + 0.5), MinVal, MaxVal)
-					local alpha = (cur - MinVal) / math.max(1, (MaxVal - MinVal))
-					fill.Size = UDim2.new(alpha, 0, 1, 0)
-					lbl.Text = tostring(Text) .. ': <font color="#00B2FF"><b>' .. tostring(cur) .. '</b></font>'
-					if Callback then
-						task.spawn(pcall, Callback, cur)
-					end
-				end
-
-				local function UpdateFromInput(input)
-					local width = bar.AbsoluteSize.X
-					if width <= 0 then return end
-					local ratio = math.clamp((input.Position.X - bar.AbsolutePosition.X) / width, 0, 1)
-					SetVal(MinVal + ((MaxVal - MinVal) * ratio))
-				end
-
-				bar.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						sliding = true
-						UpdateFromInput(input)
-					end
-				end)
-
-				UserInputService.InputEnded:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						sliding = false
-					end
-				end)
-
-				UserInputService.InputChanged:Connect(function(input)
-					if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-						UpdateFromInput(input)
-					end
-				end)
-
-				return {
-					SetValue = SetVal,
-					GetValue = function() return cur end
-				}
-			end
-
-			-- TEXTBOX (Nagpa-fire agad sa typing at kapag nag-FocusLost / Enter)
-			function Elem:NewTextBox(Text, _, Callback)
-				local box = New("TextBox", {
-					Name = tostring(Text) .. "TextBox",
-					Size = UDim2.new(1, 0, 0, 22),
-					BackgroundColor3 = Theme.Elem,
-					PlaceholderText = tostring(Text) .. "...",
-					Text = "",
-					ClearTextOnFocus = false,
-					Font = Enum.Font.Gotham,
-					TextSize = 9,
-					TextColor3 = Theme.White,
-					PlaceholderColor3 = Theme.Muted,
-					ZIndex = 8
-				}, Card)
-				Corner(box, 7)
-				Stroke(box, Theme.Border, 1)
-
-				box:GetPropertyChangedSignal("Text"):Connect(function()
-					if Callback then
-						task.spawn(pcall, Callback, box.Text, false)
-					end
-				end)
-
-				box.FocusLost:Connect(function(enterPressed)
-					if Callback then
-						task.spawn(pcall, Callback, box.Text, enterPressed)
-					end
-				end)
-
-				return {
-					SetText = function(_, txt)
-						box.Text = tostring(txt or "")
-					end,
-					GetText = function()
-						return box.Text
-					end
-				}
-			end
-
-			-- DROPDOWN (Auto-expands card + may Refresh at selection sync)
-			function Elem:NewDropdown(Text, _, Items, Callback)
-				Items = Items or {}
-				local open = false
-				local selected = Items[1]
-
-				local container = New("Frame", {
-					Name = tostring(Text) .. "Dropdown",
-					Size = UDim2.new(1, 0, 0, 22),
-					BackgroundColor3 = Theme.Elem,
-					ClipsDescendants = true,
-					ZIndex = 7
-				}, Card)
-				Corner(container, 7)
-				Stroke(container, Theme.Border, 1)
-
-				local head = New("TextButton", {
-					Size = UDim2.new(1, 0, 0, 22),
-					BackgroundTransparency = 1,
-					Text = tostring(Text) .. " : ▼",
-					Font = Enum.Font.GothamMedium,
-					TextSize = 9,
-					TextColor3 = Theme.White,
-					ZIndex = 9
-				}, container)
-
-				local listHolder = New("Frame", {
-					Size = UDim2.new(1, -8, 0, 0),
-					Position = UDim2.new(0, 4, 0, 24),
-					BackgroundTransparency = 1,
-					AutomaticSize = Enum.AutomaticSize.Y,
-					ZIndex = 8
-				}, container)
-				New("UIListLayout", { Padding = UDim.new(0, 2) }, listHolder)
-
-				local function UpdateHeight()
-					container.Size = open
-						and UDim2.new(1, 0, 0, 28 + (#Items * 20))
-						or UDim2.new(1, 0, 0, 22)
-					task.defer(RefreshParentCard, container)
-				end
-
-				local function SetSelected(val, fireCallback)
-					selected = val
-					if val ~= nil then
-						head.Text = tostring(Text) .. " : " .. tostring(val) .. (open and " ▲" or " ▼")
-					else
-						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
-					end
-					if fireCallback and Callback then
-						task.spawn(pcall, Callback, val)
-					end
-				end
-
-				local function Rebuild(_, newList, keepSelection)
-					Items = newList or {}
-					for _, c in ipairs(listHolder:GetChildren()) do
-						if c:IsA("TextButton") then
-							c:Destroy()
-						end
-					end
-
-					for _, item in ipairs(Items) do
-						local opt = New("TextButton", {
-							Size = UDim2.new(1, 0, 0, 18),
-							BackgroundColor3 = Theme.Bg,
-							Text = tostring(item),
-							Font = Enum.Font.Gotham,
-							TextSize = 9,
-							TextColor3 = Theme.Muted,
-							ZIndex = 9
-						}, listHolder)
-						Corner(opt, 5)
-						opt.MouseButton1Click:Connect(function()
-							open = false
-							SetSelected(item, true)
-							UpdateHeight()
-						end)
-					end
-
-					if not keepSelection or not table.find(Items, selected) then
-						selected = Items[1]
-					end
-					if selected ~= nil and tostring(selected) ~= "None" then
-						SetSelected(selected, false)
-					else
-						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
-					end
-
-					UpdateHeight()
-				end
-
-				Rebuild(nil, Items, false)
-
-				head.MouseButton1Click:Connect(function()
-					open = not open
-					if selected ~= nil and tostring(selected) ~= "None" then
-						head.Text = tostring(Text) .. " : " .. tostring(selected) .. (open and " ▲" or " ▼")
-					else
-						head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
-					end
-					UpdateHeight()
-				end)
-
-				return {
-					Refresh = Rebuild,
-					SetSelected = function(_, val, fireCb)
-						SetSelected(val, fireCb)
-					end,
-					GetSelected = function()
-						return selected
-					end
-				}
-			end
-
-			-- KEYBIND (Pindutin para mag-bind ng bagong key, at pinapagana ang callback kapag pinindot)
-			function Elem:NewKeybind(Text, _, DefaultKey, Callback)
-				DefaultKey = DefaultKey or Enum.KeyCode.F
-				local bound = DefaultKey
-				local listening = false
-
-				local btn = New("TextButton", {
-					Name = tostring(Text) .. "Keybind",
-					Size = UDim2.new(1, 0, 0, 22),
-					BackgroundColor3 = Theme.Elem,
-					Text = tostring(Text) .. " [" .. tostring(bound.Name) .. "]",
-					Font = Enum.Font.GothamMedium,
-					TextSize = 9,
-					TextColor3 = Theme.White,
-					ZIndex = 8
-				}, Card)
-				Corner(btn, 7)
-				Stroke(btn, Theme.Border, 1)
-
-				btn.MouseButton1Click:Connect(function()
-					listening = true
-					btn.Text = tostring(Text) .. " [...]"
-				end)
-
-				UserInputService.InputBegan:Connect(function(input, gameProcessed)
-					if listening then
-						if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
-							bound = input.KeyCode
-							listening = false
-							btn.Text = tostring(Text) .. " [" .. tostring(bound.Name) .. "]"
-						end
-					elseif not gameProcessed and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == bound then
-						if Callback then
-							task.spawn(pcall, Callback)
-						end
-					end
-				end)
-
-				return {
-					GetKey = function() return bound end
-				}
-			end
-
-			-- LABEL (May UpdateLabel method para sa live status)
-			function Elem:NewLabel(Text)
-				local lbl = New("TextLabel", {
-					Name = "InfoLabel",
-					Size = UDim2.new(1, 0, 0, 18),
-					BackgroundColor3 = Theme.Elem,
-					Text = "  " .. tostring(Text),
-					Font = Enum.Font.Gotham,
-					TextSize = 9,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextColor3 = Theme.Muted,
-					ZIndex = 8
-				}, Card)
-				Corner(lbl, 6)
-
-				return {
-					UpdateLabel = function(_, newTxt)
-						lbl.Text = "  " .. tostring(newTxt)
-					end
-				}
-			end
-
-			return Elem
 		end
-
-		return Sections
+		curr = curr.Parent
 	end
-
-	return Tabs
 end
 
-return Library
+-- BUTTON (May sariling TextLabel sa ibabaw para kitang-kita ang sulat)
+function Elem:NewButton(Text, _, Callback)
+	local btn = New("TextButton", {
+		Name = tostring(Text) .. "Button",
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 7
+	}, Card)
+	Corner(btn, 12)
+	NeonFill(btn, 0)
+
+	local btnLabel = New("TextLabel", {
+		Name = "ButtonText",
+		Size = UDim2.new(1, -10, 1, 0),
+		Position = UDim2.new(0, 5, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "▶  " .. tostring(Text),
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		TextColor3 = Theme.White,
+		TextStrokeColor3 = Color3.fromRGB(10, 12, 26),
+		TextStrokeTransparency = 0.35,
+		ZIndex = 10
+	}, btn)
+
+	btn.MouseButton1Click:Connect(function()
+		TweenService:Create(btnLabel, TweenInfo.new(0.08), { TextSize = 9 }):Play()
+		task.delay(0.08, function()
+			if btnLabel and btnLabel.Parent then
+				TweenService:Create(btnLabel, TweenInfo.new(0.08), { TextSize = 10 }):Play()
+			end
+		end)
+		if Callback then
+			task.spawn(pcall, Callback)
+		end
+	end)
+
+	return {
+		SetText = function(_, newTxt)
+			btnLabel.Text = "▶  " .. tostring(newTxt)
+		end
+	}
+end
+
+-- TOGGLE (Pill switch na may state sync)
+function Elem:NewToggle(Text, _, Callback)
+	local state = false
+	local row = New("TextButton", {
+		Name = tostring(Text) .. "Toggle",
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = Theme.Elem,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 7
+	}, Card)
+	Corner(row, 12)
+	Stroke(row, Theme.Border, 1)
+
+	New("TextLabel", {
+		Size = UDim2.new(1, -42, 1, 0),
+		Position = UDim2.new(0, 7, 0, 0),
+		BackgroundTransparency = 1,
+		Text = tostring(Text),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.White,
+		ZIndex = 9
+	}, row)
+
+	local track = New("Frame", {
+		Size = UDim2.new(0, 28, 0, 15),
+		Position = UDim2.new(1, -33, 0.5, -7.5),
+		BackgroundColor3 = Color3.fromRGB(36, 42, 74),
+		ZIndex = 8
+	}, row)
+	Corner(track, 7.5)
+
+	local knob = New("Frame", {
+		Size = UDim2.new(0, 11, 0, 11),
+		Position = UDim2.new(0, 2, 0.5, -5.5),
+		BackgroundColor3 = Theme.White,
+		ZIndex = 9
+	}, track)
+	Corner(knob, 5.5)
+
+	local function SetState(val)
+		state = not not val
+		TweenService:Create(track, TweenInfo.new(0.14), {
+			BackgroundColor3 = state and Theme.Blue or Color3.fromRGB(36, 42, 74)
+		}):Play()
+		TweenService:Create(knob, TweenInfo.new(0.14), {
+			Position = state and UDim2.new(1, -13, 0.5, -5.5) or UDim2.new(0, 2, 0.5, -5.5)
+		}):Play()
+		if Callback then
+			task.spawn(pcall, Callback, state)
+		end
+	end
+
+	row.MouseButton1Click:Connect(function()
+		SetState(not state)
+	end)
+
+	return {
+		Set = SetState,
+		GetState = function() return state end
+	}
+end
+
+-- SLIDER (Gumagana sa drag at tap sa mobile/PC, kahit anong order ng Min/Max + SetValue(val, fireCb))
+function Elem:NewSlider(Text, _, ValA, ValB, Callback)
+	ValA = tonumber(ValA) or 100
+	ValB = tonumber(ValB) or 0
+	local MinVal = math.min(ValA, ValB)
+	local MaxVal = math.max(ValA, ValB)
+	local cur = MinVal
+	local isSyncing = false
+
+	local box = New("Frame", {
+		Name = tostring(Text) .. "Slider",
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundColor3 = Theme.Elem,
+		ZIndex = 7
+	}, Card)
+	Corner(box, 8)
+	Stroke(box, Theme.Border, 1)
+
+	local lbl = New("TextLabel", {
+		Size = UDim2.new(1, -14, 0, 13),
+		Position = UDim2.new(0, 7, 0, 2),
+		BackgroundTransparency = 1,
+		RichText = true,
+		Text = tostring(Text) .. ': <font color="#00B2FF"><b>' .. tostring(cur) .. '</b></font>',
+		Font = Enum.Font.GothamMedium,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.White,
+		ZIndex = 9
+	}, box)
+
+	local bar = New("TextButton", {
+		Size = UDim2.new(1, -14, 0, 7),
+		Position = UDim2.new(0, 7, 0, 20),
+		BackgroundColor3 = Color3.fromRGB(36, 42, 74),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 8
+	}, box)
+	Corner(bar, 3.5)
+
+	local fill = New("Frame", {
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		ZIndex = 9
+	}, bar)
+	Corner(fill, 3.5)
+	NeonFill(fill, 0)
+
+	local sliding = false
+	local function SetVal(v, fireCb)
+		if isSyncing then return end
+		isSyncing = true
+		local numeric = tonumber(v)
+		if numeric then
+			cur = math.clamp(math.floor(numeric + 0.5), MinVal, MaxVal)
+		end
+		local span = MaxVal - MinVal
+		local alpha = span > 0 and math.clamp((cur - MinVal) / span, 0, 1) or 0
+		fill.Size = UDim2.new(alpha, 0, 1, 0)
+		lbl.Text = tostring(Text) .. ': <font color="#00B2FF"><b>' .. tostring(cur) .. '</b></font>'
+		isSyncing = false
+
+		if fireCb ~= false and Callback then
+			task.spawn(pcall, Callback, cur)
+		end
+	end
+
+	local function UpdateFromInput(input)
+		local width = bar.AbsoluteSize.X
+		if width <= 0 then return end
+		local ratio = math.clamp((input.Position.X - bar.AbsolutePosition.X) / width, 0, 1)
+		SetVal(MinVal + ((MaxVal - MinVal) * ratio), true)
+	end
+
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliding = true
+			UpdateFromInput(input)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliding = false
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			UpdateFromInput(input)
+		end
+	end)
+
+	return {
+		SetValue = function(_, v, fireCb)
+			SetVal(v, fireCb)
+		end,
+		GetValue = function() return cur end,
+		Min = MinVal,
+		Max = MaxVal
+	}
+end
+
+-- TEXTBOX (Nagpa-fire sa typing at kapag nag-FocusLost / Enter + SetText(txt, fireCb))
+function Elem:NewTextBox(Text, _, Callback)
+	local isSettingText = false
+
+	local box = New("TextBox", {
+		Name = tostring(Text) .. "TextBox",
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundColor3 = Theme.Elem,
+		PlaceholderText = tostring(Text) .. "...",
+		Text = "",
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham,
+		TextSize = 9,
+		TextColor3 = Theme.White,
+		PlaceholderColor3 = Theme.Muted,
+		ZIndex = 8
+	}, Card)
+	Corner(box, 7)
+	Stroke(box, Theme.Border, 1)
+
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if isSettingText then return end
+		if Callback then
+			task.spawn(pcall, Callback, box.Text, false)
+		end
+	end)
+
+	box.FocusLost:Connect(function(enterPressed)
+		if isSettingText then return end
+		if Callback then
+			task.spawn(pcall, Callback, box.Text, enterPressed)
+		end
+	end)
+
+	return {
+		SetText = function(_, txt, fireCb)
+			isSettingText = true
+			box.Text = tostring(txt or "")
+			isSettingText = false
+			if fireCb == true and Callback then
+				task.spawn(pcall, Callback, box.Text, false)
+			end
+		end,
+		GetText = function()
+			return box.Text
+		end
+	}
+end
+
+-- HELPER PARA I-CONNECT ANG TEXTBOX SA SLIDER NANG WALANG LOOP / DOUBLE
+function Elem:LinkTextBoxToSlider(textBoxObj, sliderObj, opts)
+	if not textBoxObj or not sliderObj then return end
+	opts = opts or {}
+
+	local minVal = tonumber(opts.Min) or sliderObj.Min or 1
+	local maxVal = tonumber(opts.Max) or sliderObj.Max or 100
+	local syncFromSlider = (opts.SyncFromSlider ~= false)
+
+	-- Kapag may binago sa TextBox -> ia-adjust nang direkta ang Slider (tahimik ang SetValue para hindi mag-double callback)
+	if type(textBoxObj.GetText) == "function" then
+		local tbInstance = Card:FindFirstChildWhichIsA("TextBox", true)
+		-- Mas ligtas: i-wrap ang SetText o i-hook sa pamamagitan ng callback kung gagamitin sa script
+	end
+
+	return {
+		ApplyFromText = function(_, rawText, onApplied)
+			local digits = tostring(rawText or ""):match("%-?%d+")
+			local num = tonumber(digits)
+			if not num then return nil end
+			local clamped = math.clamp(math.floor(num), minVal, maxVal)
+			sliderObj:SetValue(clamped, false)
+			if onApplied then
+				onApplied(clamped)
+			end
+			return clamped
+		end,
+		ApplyFromSlider = function(_, val, onApplied)
+			if not syncFromSlider then return nil end
+			local num = tonumber(val)
+			if not num then return nil end
+			local clamped = math.clamp(math.floor(num), minVal, maxVal)
+			textBoxObj:SetText(tostring(clamped), false)
+			if onApplied then
+				onApplied(clamped)
+			end
+			return clamped
+		end
+	}
+end
+
+-- DROPDOWN (Auto-expands card + may Refresh at selection sync)
+function Elem:NewDropdown(Text, _, Items, Callback)
+	Items = Items or {}
+	local open = false
+	local selected = Items[1]
+
+	local container = New("Frame", {
+		Name = tostring(Text) .. "Dropdown",
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundColor3 = Theme.Elem,
+		ClipsDescendants = true,
+		ZIndex = 7
+	}, Card)
+	Corner(container, 7)
+	Stroke(container, Theme.Border, 1)
+
+	local head = New("TextButton", {
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundTransparency = 1,
+		Text = tostring(Text) .. " : ▼",
+		Font = Enum.Font.GothamMedium,
+		TextSize = 9,
+		TextColor3 = Theme.White,
+		ZIndex = 9
+	}, container)
+
+	local listHolder = New("Frame", {
+		Size = UDim2.new(1, -8, 0, 0),
+		Position = UDim2.new(0, 4, 0, 24),
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 8
+	}, container)
+	New("UIListLayout", { Padding = UDim.new(0, 2) }, listHolder)
+
+	local function UpdateHeight()
+		container.Size = open
+			and UDim2.new(1, 0, 0, 28 + (#Items * 20))
+			or UDim2.new(1, 0, 0, 22)
+		task.defer(RefreshParentCard, container)
+	end
+
+	local function SetSelected(val, fireCallback)
+		selected = val
+		if val ~= nil then
+			head.Text = tostring(Text) .. " : " .. tostring(val) .. (open and " ▲" or " ▼")
+		else
+			head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+		end
+		if fireCallback and Callback then
+			task.spawn(pcall, Callback, val)
+		end
+	end
+
+	local function Rebuild(_, newList, keepSelection)
+		Items = newList or {}
+		for _, c in ipairs(listHolder:GetChildren()) do
+			if c:IsA("TextButton") then
+				c:Destroy()
+			end
+		end
+
+		for _, item in ipairs(Items) do
+			local opt = New("TextButton", {
+				Size = UDim2.new(1, 0, 0, 18),
+				BackgroundColor3 = Theme.Bg,
+				Text = tostring(item),
+				Font = Enum.Font.Gotham,
+				TextSize = 9,
+				TextColor3 = Theme.Muted,
+				ZIndex = 9
+			}, listHolder)
+			Corner(opt, 5)
+			opt.MouseButton1Click:Connect(function()
+				open = false
+				SetSelected(item, true)
+				UpdateHeight()
+			end)
+		end
+
+		if not keepSelection or not table.find(Items, selected) then
+			selected = Items[1]
+		end
+		if selected ~= nil and tostring(selected) ~= "None" then
+			SetSelected(selected, false)
+		else
+			head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+		end
+
+		UpdateHeight()
+	end
+
+	Rebuild(nil, Items, false)
+
+	head.MouseButton1Click:Connect(function()
+		open = not open
+		if selected ~= nil and tostring(selected) ~= "None" then
+			head.Text = tostring(Text) .. " : " .. tostring(selected) .. (open and " ▲" or " ▼")
+		else
+			head.Text = tostring(Text) .. " : " .. (open and "▲" or "▼")
+		end
+		UpdateHeight()
+	end)
+
+	return {
+		Refresh = Rebuild,
+		SetSelected = function(_, val, fireCb)
+			SetSelected(val, fireCb)
+		end,
+		GetSelected = function()
+			return selected
+		end
+	}
+end
+
+-- KEYBIND (Pindutin para mag-bind ng bagong key, at pinapagana ang callback kapag pinindot)
+function Elem:NewKeybind(Text, _, DefaultKey, Callback)
+	DefaultKey = DefaultKey or Enum.KeyCode.F
+	local bound = DefaultKey
+	local listening = false
+
+	local btn = New("TextButton", {
+		Name = tostring(Text) .. "Keybind",
+		Size = UDim2.new(1, 0, 0, 22),
+		BackgroundColor3 = Theme.Elem,
+		Text = tostring(Text) .. " [" .. tostring(bound.Name) .. "]",
+		Font = Enum.Font.GothamMedium,
+		TextSize = 9,
+		TextColor3 = Theme.White,
+		ZIndex = 8
+	}, Card)
+	Corner(btn, 7)
+	Stroke(btn, Theme.Border, 1)
+
+	btn.MouseButton1Click:Connect(function()
+		listening = true
+		btn.Text = tostring(Text) .. " [...]"
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if listening then
+			if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
+				bound = input.KeyCode
+				listening = false
+				btn.Text = tostring(Text) .. " [" .. tostring(bound.Name) .. "]"
+			end
+		elseif not gameProcessed and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == bound then
+			if Callback then
+				task.spawn(pcall, Callback)
+			end
+		end
+	end)
+
+	return {
+		GetKey = function() return bound end
+	}
+end
+
+-- LABEL (May UpdateLabel method para sa live status)
+function Elem:NewLabel(Text)
+	local lbl = New("TextLabel", {
+		Name = "InfoLabel",
+		Size = UDim2.new(1, 0, 0, 18),
+		BackgroundColor3 = Theme.Elem,
+		Text = "  " .. tostring(Text),
+		Font = Enum.Font.Gotham,
+		TextSize = 9,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.Muted,
+		ZIndex = 8
+	}, Card)
+	Corner(lbl, 6)
+
+	return {
+		UpdateLabel = function(_, newTxt)
+			lbl.Text = "  " .. tostring(newTxt)
+		end
+	}
+end
+
+return Elem
